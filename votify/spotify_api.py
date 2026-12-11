@@ -22,6 +22,45 @@ from .utils import check_response
 
 logger = logging.getLogger("votify")
 
+# Where the web player's TOTP secrets are published. The original host
+# (code.thetadev.de) went away in December 2026 and took every call with it, so
+# a configured URL is only the first thing tried: this default follows, then the
+# copy saved from the last fetch that worked. Secrets change a few times a year,
+# so a stale copy is nearly always still right.
+DEFAULT_SECRETS_URL = (
+    "https://raw.githubusercontent.com/xyloflake/spot-secrets-go/main/secrets/secretDict.json"
+)
+SECRETS_CACHE_PATH = Path.home() / ".votify" / "secrets.json"
+
+
+def load_totp_secrets(session: requests.Session, secrets_url: str | None = None) -> dict:
+    urls = list(dict.fromkeys(url for url in (secrets_url, DEFAULT_SECRETS_URL) if url))
+    for url in urls:
+        try:
+            response = session.get(url, timeout=15)
+            response.raise_for_status()
+            found = response.json()
+            if not isinstance(found, dict) or not found:
+                raise ValueError("not a version-to-secret dictionary")
+            max(found.items(), key=lambda item: int(item[0]))
+        except Exception as e:
+            logger.warning(f"Spotify secrets not available from {url}: {str(e)[:200]}")
+            continue
+        try:
+            SECRETS_CACHE_PATH.parent.mkdir(parents=True, exist_ok=True)
+            SECRETS_CACHE_PATH.write_text(json.dumps(found))
+        except OSError:
+            pass
+        return found
+    try:
+        found = json.loads(SECRETS_CACHE_PATH.read_text())
+    except (OSError, ValueError):
+        raise Exception(
+            "Spotify secrets could not be fetched from " + ", ".join(urls) + " and no saved copy exists"
+        )
+    logger.warning("Using the saved copy of the Spotify secrets")
+    return found
+
 
 class SpotifyApi:
     SPOTIFY_HOME_PAGE_URL = "https://open.spotify.com/"
@@ -52,15 +91,15 @@ class SpotifyApi:
 
     def __init__(
         self, *,
-        secrets_url: str,
+        secrets_url: str | None = None,
         sp_dc: str | None = None,
         use_device_flow: bool = False,
     ) -> None:
         self.session = requests.Session()
 
-        secrets = self.session.get(secrets_url)
-        check_response(secrets)
-        totp_version, secrets_ciphertext = max(secrets.json().items(), key=lambda item: int(item[0]))
+        totp_version, secrets_ciphertext = max(
+            load_totp_secrets(self.session, secrets_url).items(), key=lambda item: int(item[0])
+        )
 
         self.totp = TOTP(version=totp_version, ciphertext=secrets_ciphertext)
         self.sp_dc = sp_dc

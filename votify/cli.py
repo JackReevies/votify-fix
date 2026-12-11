@@ -37,7 +37,7 @@ from .enums import (
     RemuxModeVideo,
     VideoFormat,
 )
-from .spotify_api import SpotifyApi
+from .spotify_api import DEFAULT_SECRETS_URL, SpotifyApi
 from .utils import color_text, prompt_path
 
 logger = logging.getLogger("votify")
@@ -266,7 +266,7 @@ except:
 @click.option(
     "--spotify-secrets-url",
     type=str,
-    default="https://code.thetadev.de/ThetaDev/spotify-secrets/raw/branch/main/secrets/secretDict.json",
+    default=DEFAULT_SECRETS_URL,
     help="Spotify secrets for TOTP generation"
 )
 @click.option(

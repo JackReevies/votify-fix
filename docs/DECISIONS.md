@@ -1,0 +1,33 @@
+# Decisions
+
+The decision log: what was decided, the problem it answered, when, and where to look for more. One entry
+per decision, newest first. Entries are never deleted; a reversed decision stays, marked superseded.
+
+**Adding one.** Any decision made in chat or in a spec that crosses files, or that could reasonably have gone
+another way, gets an entry in the same commit, and the commit message names it (`D-001`). Code-level choices
+a comment already explains do not belong here.
+
+**Fields.** Feature · Status (active / superseded by D-n / reversed) · Problem · Decision · Rules out (when
+useful) · Refs.
+
+---
+
+<a id="d-001"></a>
+## D-001 · 2026-12-11 · The TOTP secrets come from a list of sources ending in a saved copy, not from one URL
+
+**Feature:** Spotify sign-in · **Status:** active
+
+**Problem.** Every run fetched the web player's TOTP secrets from `code.thetadev.de`. On 2026-12-11 that host
+began answering 404 for everything, and every votify call failed before it reached Spotify: Vivy's trawler
+reported a 404 for each artist and for Liked Songs. The dead URL was also saved in `~/.votify/config.ini`, so
+a new default alone would not have been used.
+
+**Decision.** `load_totp_secrets` tries the configured URL, then `DEFAULT_SECRETS_URL` (the GitHub mirror
+`xyloflake/spot-secrets-go`), then `~/.votify/secrets.json`, which is rewritten after each fetch that works.
+`secrets_url` is optional on `SpotifyApi`, so callers such as bun-spotify-streamer's `spotify_gql.py` carry
+no URL of their own.
+
+**Rules out.** A caller hard-coding a secrets URL. Bundling the secrets in the package: they rotate, and a
+rebuild would be needed each time.
+
+**Refs.** `votify/spotify_api.py`, `votify/cli.py`; bun-spotify-streamer D-001. Jack, chat 2026-12-11.
