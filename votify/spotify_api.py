@@ -25,12 +25,17 @@ logger = logging.getLogger("votify")
 # Where the web player's TOTP secrets are published. The original host
 # (code.thetadev.de) went away in December 2026 and took every call with it, so
 # a configured URL is only the first thing tried: this default follows, then the
-# copy saved from the last fetch that worked. Secrets change a few times a year,
+# copy saved from the last fetch that worked, then the one bundled below. Secrets change a few times a year,
 # so a stale copy is nearly always still right.
 DEFAULT_SECRETS_URL = (
     "https://raw.githubusercontent.com/xyloflake/spot-secrets-go/main/secrets/secretDict.json"
 )
 SECRETS_CACHE_PATH = Path.home() / ".votify" / "secrets.json"
+# The last resort, for a fresh install with every source down. Spotify accepted
+# this version from January 2026 to at least December 2026.
+BUNDLED_SECRETS = {
+    "61": [44, 55, 47, 42, 70, 40, 34, 114, 76, 74, 50, 111, 120, 97, 75, 76, 94, 102, 43, 69, 49, 120, 118, 80, 64, 78],
+}
 
 
 def load_totp_secrets(session: requests.Session, secrets_url: str | None = None) -> dict:
@@ -54,12 +59,12 @@ def load_totp_secrets(session: requests.Session, secrets_url: str | None = None)
         return found
     try:
         found = json.loads(SECRETS_CACHE_PATH.read_text())
-    except (OSError, ValueError):
-        raise Exception(
-            "Spotify secrets could not be fetched from " + ", ".join(urls) + " and no saved copy exists"
-        )
-    logger.warning("Using the saved copy of the Spotify secrets")
-    return found
+        max(found.items(), key=lambda item: int(item[0]))
+        logger.warning("Using the saved copy of the Spotify secrets")
+        return found
+    except (OSError, ValueError, AttributeError):
+        logger.warning("Using the Spotify secrets bundled with votify")
+        return dict(BUNDLED_SECRETS)
 
 
 class SpotifyApi:

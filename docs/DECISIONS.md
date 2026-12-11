@@ -12,6 +12,21 @@ useful) · Refs.
 
 ---
 
+<a id="d-002"></a>
+## D-002 · 2026-12-11 · A known-good set of TOTP secrets is bundled as the last resort
+
+**Feature:** Spotify sign-in · **Status:** active · **Amends:** D-001, which ruled bundling out
+
+**Problem.** The saved copy from D-001 lives in `~/.votify`, which a rebuilt container does not keep, so a
+fresh install with every source down still could not sign in. The secrets rotate far less often than D-001
+assumed: version 61, published in January 2026, was still accepted in December 2026.
+
+**Decision.** `BUNDLED_SECRETS` in `votify/spotify_api.py` holds version 61 and is used when the configured
+URL, the mirror and the saved copy all fail. Fetched secrets still win, so a rotation needs no release unless
+the sources are down as well. Update the constant when a newer version is seen to work.
+
+**Refs.** `votify/spotify_api.py`. Jack, chat 2026-12-11.
+
 <a id="d-001"></a>
 ## D-001 · 2026-12-11 · The TOTP secrets come from a list of sources ending in a saved copy, not from one URL
 
